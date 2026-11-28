@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LEW | Landslide Early Warning System</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Leaflet GIS CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+
+    <!-- Pure CSS State Controllers -->
+    <input type="radio" name="view_mode" id="mode_villager" checked>
+    <input type="radio" name="view_mode" id="mode_officer">
+
+    <input type="radio" name="lang_mode" id="lang_en" checked>
+    <input type="radio" name="lang_mode" id="lang_as">
+    <input type="radio" name="lang_mode" id="lang_nag">
+    <input type="radio" name="lang_mode" id="lang_ne">
+
+    <!-- Top Navigation Header -->
+    <header class="top-bar">
+        <div class="brand">
+            <span class="brand-icon">🛡️</span>
+            <div>
+                <h1>Landslide Early Warning</h1>
+                <p>AI Landslide Early Warning &amp; Community Portal (MDoNER)</p>
+            </div>
+        </div>
+
+        <div class="view-tabs">
+            <label for="mode_villager" class="tab-btn villager-tab" onclick="switchView('villager')">👨‍🌾 Rural Villager View</label>
+            <label for="mode_officer" class="tab-btn officer-tab" onclick="switchView('officer')">⚙️ Officer GIS Dashboard</label>
+        </div>
+    </header>
+
+    <!-- Quick Demo Control Strip -->
+    <section class="demo-bar">
+        <div class="demo-group">
+            <span class="demo-label">🗣️ Select Language:</span>
+            <label for="lang_en" class="pill-btn lang-en-btn" onclick="setLang('en')">English</label>
+            <label for="lang_as" class="pill-btn lang-as-btn" onclick="setLang('as')">অসমীয়া (Assamese)</label>
+            <label for="lang_nag" class="pill-btn lang-nag-btn" onclick="setLang('nag')">Nagamese</label>
+            <label for="lang_ne" class="pill-btn lang-ne-btn" onclick="setLang('ne')">नेपाली (Nepali)</label>
+        </div>
+
+        <div class="demo-group">
+            <button id="networkToggle" onclick="toggleNetwork()" class="pill-btn safe-pill" style="cursor:pointer;">📶 ONLINE (4G)</button>
+            <span id="syncBadge" class="offline-tag hidden" style="margin-left: 5px;">0 Cached Reports</span>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: RURAL VILLAGER PORTAL              -->
+    <!-- ========================================== -->
+    <main class="villager-container" id="villagerMainView">
+
+        <div class="card">
+            <label class="field-label">
+                <span class="txt-en">📍 Select Your Nearest Hill Road / Corridor:</span>
+                <span class="txt-as">📍 আপোনাৰ ওচৰৰ পাহাৰীয়া পথটো বাছনি কৰক:</span>
+                <span class="txt-nag">📍 Apuni laga osor Hill Rasta chuni lobi:</span>
+                <span class="txt-ne">📍 आफ्नो नजिकको पहाडी सडक छान्नुहोस्:</span>
+            </label>
+            <select id="citizenZoneSelect" onchange="updateVillagerCard()" class="clean-select">
+                <option value="1">NH-29 Kohima - Dimapur Highway (Nagaland)</option>
+                <option value="2">Haflong - Dima Hasao Hill Road (Assam)</option>
+                <option value="3">NH-10 Gangtok - Siliguri Corridor (Sikkim)</option>
+                <option value="4">NH-37 Imphal - Jiribam Highway (Manipur)</option>
+            </select>
+        </div>
+
+        <!-- DYNAMIC STATUS BANNER CONNECTED TO AI BACKEND -->
+        <div id="statusBannerCard" class="status-banner safe-banner">
+            <div id="statusIcon" class="status-icon">✅</div>
+            <h2 id="statusTitle" class="status-title">SAFE TO TRAVEL</h2>
+            <p id="statusDesc" class="status-desc">Road is open. AI risk is low based on live IMD weather feeds.</p>
+            <div class="status-metrics">
+                <span>🌧️ <span id="valRain">85</span> mm Rain</span>
+                <span>💧 <span id="valMoisture">55</span>% Moisture</span>
+                <span>🛣️ <span id="valRoadStatus">OPEN</span></span>
+            </div>
+        </div>
+
+        <div class="card helpline-row">
+            <div>
+                <span class="small-caps">Connected Villages Impacted</span>
+                <p id="valVillages" class="village-names">Zubza, Piphema, Medziphema</p>
+            </div>
+            <a href="tel:1077" class="helpline-btn">📞 Call 1077 (SDMA)</a>
+        </div>
+
+        <div class="card">
+            <div class="card-header-row">
+                <h3>
+                    <span class="txt-en">📸 See Danger? Report to Authorities</span>
+                    <span class="txt-as">📸 বিপদ দেখিছে নেকি? জনাওক</span>
+                    <span class="txt-nag">📸 Khatra Dikhise? Khobor Dibi</span>
+                    <span class="txt-ne">📸 खतरा देख्नुभयो? जानकारी दिनुहोस्</span>
+                </h3>
+                <span class="offline-tag">📵 Works Offline (0G Sync)</span>
+            </div>
+
+            <div class="hazard-grid">
+                <label class="hazard-tile" onclick="selectedIssue='Hill Crack'">
+                    <input type="radio" name="hazard_type" checked>
+                    <span class="tile-box"><span class="tile-emoji">⚡</span>Hill Crack</span>
+                </label>
+                <label class="hazard-tile" onclick="selectedIssue='Falling Rocks'">
+                    <input type="radio" name="hazard_type">
+                    <span class="tile-box"><span class="tile-emoji">🪨</span>Falling Rocks</span>
+                </label>
+                <label class="hazard-tile" onclick="selectedIssue='Road Blocked'">
+                    <input type="radio" name="hazard_type">
+                    <span class="tile-box"><span class="tile-emoji">🚧</span>Road Blocked</span>
+                </label>
+            </div>
+
+            <input type="text" id="repLocation" class="text-input" placeholder="Enter Village or Milestone (e.g., Zubza KM 14)">
+
+            <button type="button" onclick="submitCitizenReport()" class="submit-btn" style="margin-top: 12px;">
+                📤 SAVE &amp; SEND GEO-TAGGED REPORT
+            </button>
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: OFFICER GIS COMMAND DASHBOARD      -->
+    <!-- ========================================== -->
+    <section class="officer-container" id="officerMainView" style="display:none;">
+
+        <div class="kpi-grid">
+            <div class="kpi-card kpi-red">
+                <span class="kpi-label">AI High-Risk Corridors</span>
+                <strong class="kpi-val" id="kpiCriticalCount">2 Active</strong>
+                <span class="kpi-sub">Dynamic Backend Threshold &ge;75%</span>
+            </div>
+            <div class="kpi-card kpi-amber">
+                <span class="kpi-label">Graph Cutoff Isolated Nodes</span>
+                <strong class="kpi-val">6 Villages</strong>
+                <span class="kpi-sub">Zubza, Piphema, Jatinga, Maibang +2</span>
+            </div>
+            <div class="kpi-card kpi-blue">
+                <span class="kpi-label">Live IMD Weather API</span>
+                <strong class="kpi-val">Connected</strong>
+                <span class="kpi-sub">Automatic Polygon Polling Active</span>
+            </div>
+            <div class="kpi-card kpi-green">
+                <span class="kpi-label">Citizen Field Reports</span>
+                <strong class="kpi-val" id="kpiReportCount">0 Logged</strong>
+                <span class="kpi-sub">Auto-synced with SQLite backend</span>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="main-col">
+                <div class="card">
+                    <div class="card-header-row">
+                        <h3>🗺️ Live GIS Command Map &amp; Risk Heatmaps</h3>
+                        <div class="legend">
+                            <span class="dot red-dot"></span> Critical (&ge;75%)
+                            <span class="dot amber-dot"></span> Moderate (45-74%)
+                            <span class="dot green-dot"></span> Safe (&lt;45%)
+                        </div>
+                    </div>
+                    <!-- Leaflet GIS Map Container -->
+                    <div id="map" class="map-wrapper" style="height: 380px;"></div>
+                </div>
+
+                <div class="card">
+                    <h3>🛣️ Corridor Risk, AI Prediction &amp; Road Status Table</h3>
+                    <div class="table-scroll">
+                        <table class="status-table">
+                            <thead>
+                                <tr>
+                                    <th>Corridor / State</th>
+                                    <th>AI Risk Score</th>
+                                    <th>Road Status</th>
+                                    <th>Cut-off Villages</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="zoneTableBody">
+                                <!-- Populated dynamically by backend API -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="side-col">
+                <!-- Weather Simulator Card -->
+                <div class="card" style="border: 2px solid #f59e0b;">
+                    <h3>🌧️ IMD Monsoon &amp; Sensor Simulator</h3>
+                    <p class="sub-text">Test the Random Forest model live by sliding rain values:</p>
+                    
+                    <div style="margin-bottom: 10px;">
+                        <label class="field-label">Target Highway Corridor:</label>
+                        <select id="simZoneSelect" class="clean-select" style="padding: 8px; font-size: 13px;">
+                            <option value="1">NH-29 Kohima-Dimapur (Nagaland)</option>
+                            <option value="2">Haflong - Dima Hasao (Assam)</option>
+                            <option value="3">NH-10 Gangtok-Siliguri (Sikkim)</option>
+                            <option value="4">NH-37 Imphal-Jiribam (Manipur)</option>
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom: 10px;">
+                        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:800;">
+                            <span>Rainfall:</span> <span id="rainVal" style="color:#0284c7;">280 mm</span>
+                        </div>
+                        <input type="range" id="simRain" min="10" max="350" value="280" style="width:100%;" oninput="updateRainSlider(this.value)">
+                    </div>
+
+                    <div style="margin-bottom: 12px;">
+                        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:800;">
+                            <span>Soil Moisture:</span> <span id="moistureVal" style="color:#059669;">88 %</span>
+                        </div>
+                        <input type="range" id="simMoisture" min="20" max="98" value="88" style="width:100%;" oninput="updateMoistureSlider(this.value)">
+                    </div>
+
+                    <button type="button" onclick="simulateWeather()" class="submit-btn" style="background: #f59e0b; color: #0f172a;">
+                        ⚡ Inject Data into AI Model
+                    </button>
+                </div>
+
+                <div class="card">
+                    <h3>📢 Automated Multilingual SMS Dispatch</h3>
+                    <div id="smsAlertBox" style="font-size: 12px; color: #475569;">
+                        Click "Broadcast Alert" on any corridor in the table to preview regional SMS dispatches.
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>📸 Live Citizen Reports Feed</h3>
+                    <div id="reportsList" class="report-feed">
+                        <span style="font-size:12px; color:#64748b;">No reports logged yet.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Leaflet GIS JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Connect Frontend to FastAPI Backend -->
+    <script src="script.js"></script>
+</body>
+</html>
